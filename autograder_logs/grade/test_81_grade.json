@@ -1,0 +1,14 @@
+{
+    "test_id": "test_81",
+    "section": "C.3",
+    "description": "Tests that output redirection does not create a file if the command is not found.",
+    "passed": false,
+    "failure": {
+        "step_index": 0,
+        "command": "nonexistentcommand > new_file.txt",
+        "reason": "Mismatch at sequential line 0",
+        "expected": "Command not found!",
+        "actual": "Command not found!: No such file or directory"
+    },
+    "score": 0.0
+}

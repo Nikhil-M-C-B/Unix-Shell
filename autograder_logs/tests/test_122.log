@@ -1,0 +1,49 @@
+{
+    "testcase": {
+        "section": "E.4",
+        "description": "Tests that running 'bg' on a non-existent job number produces an error.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "cmd": "bg 99",
+                "sequential_outputs": [
+                    {
+                        "text": "No such job",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-20T03:04:16.257022+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T03:04:16.257203+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='bg 99', sequential_outputs=[Line(text='No such job', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T03:04:16.317403+05:30",
+            "type": "output",
+            "details": "No such job"
+        },
+        {
+            "time": "2025-11-20T03:04:16.317606+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<(null)@osntesting:~> bg 99\nNo such job\r\n<(null)@osntesting:~> ",
+    "py_log": "2025-11-20 03:04:16,249 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x78de3256ec60>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_5b5633fadaa247be9ec31930241f12d7', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpglvheyxr:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 3435678\n    child_fd: 53\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f017191300>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 03:04:16,257 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T03:04:16.257022+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-20 03:04:16,257 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T03:04:16.257203+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='bg 99', sequential_outputs=[Line(text='No such job', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 03:04:16,317 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T03:04:16.317403+05:30\",\n        \"type\": \"output\",\n        \"details\": \"No such job\"\n    }\n2025-11-20 03:04:16,317 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T03:04:16.317606+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-20 03:04:18,482 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x78de3256ec60>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_5b5633fadaa247be9ec31930241f12d7', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpglvheyxr:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<(null)@osntesting:~> '\n    match: <re.Match object; span=(0, 22), match='<(null)@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 3435678\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f017191300>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 03:04:18,482 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - INFO - Cleaned up temp_dir: /tmp/tmpglvheyxr\n"
+}

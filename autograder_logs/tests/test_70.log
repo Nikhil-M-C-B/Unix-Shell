@@ -1,0 +1,49 @@
+{
+    "testcase": {
+        "section": "C.1",
+        "description": "Tests execution of a command specified with an absolute path.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "cmd": "/bin/echo hello from absolute path",
+                "sequential_outputs": [
+                    {
+                        "text": "hello from absolute path",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-20T02:57:27.186469+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T02:57:27.186689+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='/bin/echo hello from absolute path', sequential_outputs=[Line(text='hello from absolute path', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T02:57:27.240472+05:30",
+            "type": "output",
+            "details": "hello from absolute path"
+        },
+        {
+            "time": "2025-11-20T02:57:27.240590+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<(null)@osntesting:~> /bin/echo hello from absolute path\nhello from absolute path\r\n<(null)@osntesting:~> ",
+    "py_log": "2025-11-20 02:57:27,126 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x78dea14b8080>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_56e0f285c3314269b2b8c02ddb82b1df', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmph2rklyp6:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 318774\n    child_fd: 108\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f017192680>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 02:57:27,186 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T02:57:27.186469+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-20 02:57:27,186 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T02:57:27.186689+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='/bin/echo hello from absolute path', sequential_outputs=[Line(text='hello from absolute path', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 02:57:27,240 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T02:57:27.240472+05:30\",\n        \"type\": \"output\",\n        \"details\": \"hello from absolute path\"\n    }\n2025-11-20 02:57:27,240 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T02:57:27.240590+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-20 02:57:29,174 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x78dea14b8080>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_56e0f285c3314269b2b8c02ddb82b1df', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmph2rklyp6:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<(null)@osntesting:~> '\n    match: <re.Match object; span=(0, 22), match='<(null)@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 318774\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f017192680>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 02:57:29,174 - tester.6182731c-0c43-49e9-ab95-16074d2fb743 - INFO - Cleaned up temp_dir: /tmp/tmph2rklyp6\n"
+}

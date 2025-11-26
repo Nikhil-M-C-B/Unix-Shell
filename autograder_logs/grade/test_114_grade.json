@@ -1,0 +1,14 @@
+{
+    "test_id": "test_114",
+    "section": "E.2",
+    "description": "Tests ping command with a PID that does not exist.",
+    "passed": false,
+    "failure": {
+        "step_index": 0,
+        "command": "ping 99999 9",
+        "reason": "Mismatch at sequential line 0",
+        "expected": "No such process found",
+        "actual": "Command not found!: No such file or directory"
+    },
+    "score": 0.0
+}
