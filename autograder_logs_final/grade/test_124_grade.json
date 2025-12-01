@@ -1,0 +1,14 @@
+{
+    "test_id": "test_124",
+    "section": "E.4",
+    "description": "Tests that 'fg' without a job number brings the most recently created job to the foreground.",
+    "passed": false,
+    "failure": {
+        "step_index": 1,
+        "command": "sleep 1 &",
+        "reason": "Missing required non-sequential output: '\\\\[2\\\\] \\\\d+'",
+        "expected": null,
+        "actual": "[1] 29"
+    },
+    "score": 0.0
+}

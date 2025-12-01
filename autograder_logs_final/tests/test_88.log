@@ -1,0 +1,55 @@
+{
+    "testcase": {
+        "section": "C.4",
+        "description": "Tests a three-command pipeline.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "echo one two three four five | wc -w | cat",
+                "sequential_outputs": [
+                    {
+                        "text": "\\\\s*5\\\\s*",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-30T06:14:04.877834+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T06:14:04.878525+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='echo one two three four five | wc -w | cat', sequential_outputs=[Line(text='\\\\\\\\s*5\\\\\\\\s*', is_re=True, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T06:14:04.952739+05:30",
+            "type": "output",
+            "details": "Background job with pid 28 exited normally"
+        },
+        {
+            "time": "2025-11-30T06:14:04.953037+05:30",
+            "type": "output",
+            "details": "5"
+        },
+        {
+            "time": "2025-11-30T06:14:04.953171+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<(null)@osntesting:~> echo one two three four five | wc -w | cat\n\r\nBackground job with pid 28 exited normally\r\n5\r\n<(null)@osntesting:~> ",
+    "py_log": "2025-11-30 06:14:03,946 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x7984c079c0e0>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_44a9cf53bc3f4827a12aeb4971de5c0e', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpm159tyut:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 1295426\n    child_fd: 206\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x798518642bc0>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 06:14:04,878 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:04.877834+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 06:14:04,878 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:04.878525+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='echo one two three four five | wc -w | cat', sequential_outputs=[Line(text='\\\\\\\\\\\\\\\\s*5\\\\\\\\\\\\\\\\s*', is_re=True, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 06:14:04,952 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:04.952739+05:30\",\n        \"type\": \"output\",\n        \"details\": \"Background job with pid 28 exited normally\"\n    }\n2025-11-30 06:14:04,953 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:04.953037+05:30\",\n        \"type\": \"output\",\n        \"details\": \"5\"\n    }\n2025-11-30 06:14:04,953 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:04.953171+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 06:14:05,683 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x7984c079c0e0>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_44a9cf53bc3f4827a12aeb4971de5c0e', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpm159tyut:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<(null)@osntesting:~> '\n    match: <re.Match object; span=(0, 22), match='<(null)@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 1295426\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x798518642bc0>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 06:14:05,684 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - INFO - Cleaned up temp_dir: /tmp/tmpm159tyut\n"
+}

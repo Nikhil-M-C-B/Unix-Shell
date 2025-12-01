@@ -1,0 +1,14 @@
+{
+    "test_id": "test_104",
+    "section": "D.2",
+    "description": "Tests the '& ;' operator sequence to ensure one command is backgrounded and the next is run in the foreground.",
+    "passed": false,
+    "failure": {
+        "step_index": 0,
+        "command": "sleep 1 & echo foreground now",
+        "reason": "Incorrect number of output lines for sequential check.",
+        "expected": 1,
+        "actual": 0
+    },
+    "score": 0.0
+}

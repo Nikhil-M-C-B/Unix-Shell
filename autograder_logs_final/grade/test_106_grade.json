@@ -1,0 +1,14 @@
+{
+    "test_id": "test_106",
+    "section": "D.2",
+    "description": "Tests that a non-existent command run in the background fails gracefully.",
+    "passed": false,
+    "failure": {
+        "step_index": 1,
+        "command": "",
+        "reason": "Missing required non-sequential output: 'iamnotarealcommand with pid \\\\d+ exited abnormally'",
+        "expected": null,
+        "actual": "Command not found!: No such file or directory\r\nBackground job with pid 28 exited normally"
+    },
+    "score": 0.0
+}

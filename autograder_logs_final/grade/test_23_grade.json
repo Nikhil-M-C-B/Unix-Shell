@@ -1,0 +1,14 @@
+{
+    "test_id": "test_23",
+    "section": "A.3",
+    "description": "Tests for 'Invalid Syntax!' with consecutive background operators.",
+    "passed": false,
+    "failure": {
+        "step_index": 0,
+        "command": "a & & b",
+        "reason": "Mismatch at sequential line 0",
+        "expected": "Invalid Syntax!",
+        "actual": "[1] 28"
+    },
+    "score": 0.0
+}

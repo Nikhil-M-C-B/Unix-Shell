@@ -1,0 +1,70 @@
+{
+    "testcase": {
+        "section": "C.4",
+        "description": "Tests a simple pipe to filter the output of ls.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "ls test | grep folder",
+                "sequential_outputs": [
+                    {
+                        "text": "folder1",
+                        "is_re": false,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "folder2",
+                        "is_re": false,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "folder3",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": true
+    },
+    "events": [
+        {
+            "time": "2025-11-30T06:14:02.849613+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T06:14:02.850074+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='ls test | grep folder', sequential_outputs=[Line(text='folder1', is_re=False, negative_match=False), Line(text='folder2', is_re=False, negative_match=False), Line(text='folder3', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T06:14:02.930400+05:30",
+            "type": "output",
+            "details": "folder1"
+        },
+        {
+            "time": "2025-11-30T06:14:02.930786+05:30",
+            "type": "output",
+            "details": "folder2"
+        },
+        {
+            "time": "2025-11-30T06:14:02.931026+05:30",
+            "type": "output",
+            "details": "folder3"
+        },
+        {
+            "time": "2025-11-30T06:14:02.931243+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<(null)@osntesting:~> ls test | grep folder\nfolder1\r\nfolder2\r\nfolder3\r\n<(null)@osntesting:~> ",
+    "py_log": "2025-11-30 06:14:02,284 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x7984c0909670>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_54be62cfeee745d4bc9a57fe44bb4285', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpfx85y2ro:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 1294616\n    child_fd: 207\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x79851bf21e40>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 06:14:02,849 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:02.849613+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 06:14:02,850 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:02.850074+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='ls test | grep folder', sequential_outputs=[Line(text='folder1', is_re=False, negative_match=False), Line(text='folder2', is_re=False, negative_match=False), Line(text='folder3', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 06:14:02,930 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:02.930400+05:30\",\n        \"type\": \"output\",\n        \"details\": \"folder1\"\n    }\n2025-11-30 06:14:02,930 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:02.930786+05:30\",\n        \"type\": \"output\",\n        \"details\": \"folder2\"\n    }\n2025-11-30 06:14:02,931 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:02.931026+05:30\",\n        \"type\": \"output\",\n        \"details\": \"folder3\"\n    }\n2025-11-30 06:14:02,931 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T06:14:02.931243+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 06:14:03,240 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x7984c0909670>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_54be62cfeee745d4bc9a57fe44bb4285', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpfx85y2ro:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<(null)@osntesting:~> '\n    match: <re.Match object; span=(0, 22), match='<(null)@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 1294616\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x79851bf21e40>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 06:14:03,256 - tester.261d60ff-3bb3-4cdc-89c7-6b4fba190fa8 - INFO - Cleaned up temp_dir: /tmp/tmpfx85y2ro\n"
+}

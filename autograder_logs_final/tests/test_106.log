@@ -1,0 +1,90 @@
+{
+    "testcase": {
+        "section": "D.2",
+        "description": "Tests that a non-existent command run in the background fails gracefully.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "iamnotarealcommand &",
+                "sequential_outputs": [
+                    {
+                        "text": "\\\\[1\\\\] \\\\d+",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [
+                    {
+                        "text": "iamnotarealcommand with pid \\\\d+ exited abnormally",
+                        "is_re": true,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "Command not found!",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-30T19:14:32.079618+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T19:14:32.080096+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='iamnotarealcommand &', sequential_outputs=[Line(text='\\\\\\\\[1\\\\\\\\] \\\\\\\\d+', is_re=True, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T19:14:32.131699+05:30",
+            "type": "output",
+            "details": "[1] 28"
+        },
+        {
+            "time": "2025-11-30T19:14:32.132084+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T19:14:32.132353+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='', sequential_outputs=[], nonsequential_outputs=[Line(text='iamnotarealcommand with pid \\\\\\\\d+ exited abnormally', is_re=True, negative_match=False), Line(text='Command not found!', is_re=False, negative_match=False)], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T19:14:32.182711+05:30",
+            "type": "output",
+            "details": "Command not found!: No such file or directory"
+        },
+        {
+            "time": "2025-11-30T19:14:32.183089+05:30",
+            "type": "output",
+            "details": "Background job with pid 28 exited normally"
+        },
+        {
+            "time": "2025-11-30T19:14:32.183359+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<(null)@osntesting:~> iamnotarealcommand &\n[1] 28\r\n<(null)@osntesting:~> Command not found!: No such file or directory\r\n\n\r\nBackground job with pid 28 exited normally\r\n<(null)@osntesting:~> ",
+    "py_log": "2025-11-30 19:14:31,325 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x786e20266570>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_c6b80b9f1c7c499b8767616623952b2d', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpbhmi1v8o:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 1308346\n    child_fd: 27\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x786e22b51480>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 19:14:32,079 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.079618+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 19:14:32,080 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.080096+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='iamnotarealcommand &', sequential_outputs=[Line(text='\\\\\\\\\\\\\\\\[1\\\\\\\\\\\\\\\\] \\\\\\\\\\\\\\\\d+', is_re=True, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 19:14:32,131 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.131699+05:30\",\n        \"type\": \"output\",\n        \"details\": \"[1] 28\"\n    }\n2025-11-30 19:14:32,132 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.132084+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 19:14:32,132 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.132353+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='', sequential_outputs=[], nonsequential_outputs=[Line(text='iamnotarealcommand with pid \\\\\\\\\\\\\\\\d+ exited abnormally', is_re=True, negative_match=False), Line(text='Command not found!', is_re=False, negative_match=False)], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 19:14:32,182 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.182711+05:30\",\n        \"type\": \"output\",\n        \"details\": \"Command not found!: No such file or directory\"\n    }\n2025-11-30 19:14:32,183 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.183089+05:30\",\n        \"type\": \"output\",\n        \"details\": \"Background job with pid 28 exited normally\"\n    }\n2025-11-30 19:14:32,183 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T19:14:32.183359+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 19:14:32,587 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x786e20266570>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_c6b80b9f1c7c499b8767616623952b2d', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpbhmi1v8o:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<(null)@osntesting:~> '\n    match: <re.Match object; span=(0, 22), match='<(null)@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 1308346\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x786e22b51480>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 19:14:32,587 - tester.525e4071-5aaa-440a-9e05-32274d3a47fb - INFO - Cleaned up temp_dir: /tmp/tmpbhmi1v8o\n"
+}

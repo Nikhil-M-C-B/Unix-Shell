@@ -1,0 +1,50 @@
+{
+    "testcase": {
+        "section": "E.2",
+        "description": "Tests ping command with a PID that does not exist.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "ping 99999 9",
+                "sequential_outputs": [
+                    {
+                        "text": "No such process found",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-30T15:17:32.047519+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T15:17:32.047823+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='ping 99999 9', sequential_outputs=[Line(text='No such process found', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T15:17:32.099675+05:30",
+            "type": "output",
+            "details": "Command not found!: No such file or directory"
+        },
+        {
+            "time": "2025-11-30T15:17:32.100100+05:30",
+            "type": "output",
+            "details": "<(null)@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<(null)@osntesting:~> ping 99999 9\nCommand not found!: No such file or directory\r\n<(null)@osntesting:~> ",
+    "py_log": "2025-11-30 15:17:31,353 - tester.76e2119c-e39e-484b-8f90-be84ddc91027 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x70b01f005190>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_f2b08fc43cde4abd9bdb23acb61e84f7', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpd7q3wr1p:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 1527899\n    child_fd: 100\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x70b054554ac0>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 15:17:32,047 - tester.76e2119c-e39e-484b-8f90-be84ddc91027 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:17:32.047519+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 15:17:32,047 - tester.76e2119c-e39e-484b-8f90-be84ddc91027 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:17:32.047823+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='ping 99999 9', sequential_outputs=[Line(text='No such process found', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 15:17:32,099 - tester.76e2119c-e39e-484b-8f90-be84ddc91027 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:17:32.099675+05:30\",\n        \"type\": \"output\",\n        \"details\": \"Command not found!: No such file or directory\"\n    }\n2025-11-30 15:17:32,100 - tester.76e2119c-e39e-484b-8f90-be84ddc91027 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:17:32.100100+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<(null)@osntesting:~> \"\n    }\n2025-11-30 15:17:32,407 - tester.76e2119c-e39e-484b-8f90-be84ddc91027 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x70b01f005190>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_f2b08fc43cde4abd9bdb23acb61e84f7', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpd7q3wr1p:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<(null)@osntesting:~> '\n    match: <re.Match object; span=(0, 22), match='<(null)@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 1527899\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x70b054554ac0>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 15:17:32,409 - tester.76e2119c-e39e-484b-8f90-be84ddc91027 - INFO - Cleaned up temp_dir: /tmp/tmpd7q3wr1p\n"
+}

@@ -1,0 +1,14 @@
+{
+    "test_id": "test_36",
+    "section": "A.3",
+    "description": "Tests for 'Invalid Syntax!' when a pipe is followed by a background operator where a command is expected.",
+    "passed": false,
+    "failure": {
+        "step_index": 0,
+        "command": "command1 | & command2",
+        "reason": "Mismatch at sequential line 0",
+        "expected": "Invalid Syntax!",
+        "actual": "Command not found!: No such file or directory"
+    },
+    "score": 0.0
+}
