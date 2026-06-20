@@ -1,213 +1,454 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
+
 #include "parser.h"
 #include "utils.h"
 
-int validate_parse(const char *input) {
-    return 1; // Basic validation - could be enhanced
-}
+enum token_type
+{
+    TOK_WORD,
+    TOK_PIPE,
+    TOK_SEMI,
+    TOK_AMP,
+    TOK_LT,
+    TOK_GT,
+    TOK_DGREAT,
+    TOK_END,
+    TOK_INVALID
+};
 
-// Helper function to check for operators
-int has_pipe(const char *input) {
-    return strchr(input, '|') != NULL;
-}
+struct token
+{
+    enum token_type type;
+    char *text;
+};
 
-int has_sequential(const char *input) {
-    return strchr(input, ';') != NULL;
-}
+struct tokenizer
+{
+    const char *cur;
+    struct token lookahead;
+    int has_lookahead;
+};
 
-int has_redirection(const char *input) {
-    return strchr(input, '<') != NULL || strchr(input, '>') != NULL;
-}
-
-// Parse redirections from a command string
-struct redirection *parse_redirections(char *input, char ***argv_out, int *argc_out) {
-    struct redirection *head = NULL, *tail = NULL;
-    char **temp_argv = NULL;
-    int temp_argc = 0;
-    char *token, *saveptr;
-    
-    token = strtok_r(input, " \t\n", &saveptr);
-    while (token) {
-        if (strcmp(token, "<") == 0) {
-            token = strtok_r(NULL, " \t\n", &saveptr);
-            if (token) {
-                struct redirection *redir = malloc(sizeof(struct redirection));
-                redir->type = REDIRECT_INPUT;
-                redir->filename = strdup(token);
-                redir->next = NULL;
-                if (!head) head = redir;
-                else tail->next = redir;
-                tail = redir;
-            }
-        } else if (strcmp(token, ">") == 0) {
-            token = strtok_r(NULL, " \t\n", &saveptr);
-            if (token) {
-                struct redirection *redir = malloc(sizeof(struct redirection));
-                redir->type = REDIRECT_OUTPUT;
-                redir->filename = strdup(token);
-                redir->next = NULL;
-                if (!head) head = redir;
-                else tail->next = redir;
-                tail = redir;
-            }
-        } else if (strcmp(token, ">>") == 0) {
-            token = strtok_r(NULL, " \t\n", &saveptr);
-            if (token) {
-                struct redirection *redir = malloc(sizeof(struct redirection));
-                redir->type = REDIRECT_APPEND;
-                redir->filename = strdup(token);
-                redir->next = NULL;
-                if (!head) head = redir;
-                else tail->next = redir;
-                tail = redir;
-            }
-        } else {
-            // Regular argument
-            temp_argv = realloc(temp_argv, sizeof(char*) * (temp_argc + 1));
-            temp_argv[temp_argc++] = strdup(token);
-        }
-        token = strtok_r(NULL, " \t\n", &saveptr);
+static void free_token(struct token *tok)
+{
+    if (tok->type == TOK_WORD && tok->text)
+    {
+        free(tok->text);
     }
-    
-    // Add NULL terminator
-    temp_argv = realloc(temp_argv, sizeof(char*) * (temp_argc + 1));
-    temp_argv[temp_argc] = NULL;
-    
-    *argv_out = temp_argv;
-    *argc_out = temp_argc;
-    return head;
+    tok->text = NULL;
+    tok->type = TOK_INVALID;
 }
 
-// Parse a single command (may have redirections)
-struct parsed_command *parse_simple_command(const char *input) {
-    struct parsed_command *cmd = malloc(sizeof(struct parsed_command));
-    char *copy = strdup_safe(input);
-    
-    // Initialize command
-    cmd->type = CMD_SIMPLE;
-    cmd->background = 0;
-    cmd->next = NULL;
-    cmd->redirections = NULL;
-    
-    // Check for background process (&)
-    char *amp = strrchr(copy, '&');
-    if (amp) {
-        cmd->background = 1;
-        *amp = '\0';  // Remove & from command
+static void skip_ws(const char **cur)
+{
+    while (**cur && isspace((unsigned char)**cur))
+    {
+        (*cur)++;
     }
-    
-    // Parse redirections and arguments
-    if (has_redirection(copy)) {
-        cmd->redirections = parse_redirections(copy, &cmd->argv, &cmd->argc);
-    } else {
-        cmd->argc = split_args(copy, &cmd->argv);
-    }
-    
-    free(copy);
-    return cmd;
 }
 
-// Parse pipeline (commands separated by |)
-struct parsed_command *parse_pipeline(const char *input) {
-    struct parsed_command *head = NULL, *tail = NULL;
-    char *copy = strdup_safe(input);
-    char *token, *saveptr;
-    
-    token = strtok_r(copy, "|", &saveptr);
-    while (token) {
-        // Trim whitespace
-        while (isspace(*token)) token++;
-        char *end = token + strlen(token) - 1;
-        while (end > token && isspace(*end)) *end-- = '\0';
-        
-        struct parsed_command *cmd = parse_simple_command(token);
-        cmd->type = CMD_PIPE;
-        
-        if (!head) head = cmd;
-        else tail->next = cmd;
-        tail = cmd;
-        
-        token = strtok_r(NULL, "|", &saveptr);
-    }
-    
-    free(copy);
-    return head;
-}
-
-// Parse sequential commands (commands separated by ;)
-struct parsed_command *parse_sequential(const char *input) {
-    struct parsed_command *head = NULL, *tail = NULL;
-    char *copy = strdup_safe(input);
-    char *token, *saveptr;
-    
-    token = strtok_r(copy, ";", &saveptr);
-    while (token) {
-        // Trim whitespace
-        while (isspace(*token)) token++;
-        char *end = token + strlen(token) - 1;
-        while (end > token && isspace(*end)) *end-- = '\0';
-        
-        struct parsed_command *cmd;
-        if (has_pipe(token)) {
-            cmd = parse_pipeline(token);
-        } else {
-            cmd = parse_simple_command(token);
-            cmd->type = CMD_SEQUENTIAL;
-        }
-        
-        if (!head) head = cmd;
-        else {
-            // Find the end of the current command chain
-            struct parsed_command *curr = tail;
-            while (curr->next) curr = curr->next;
-            curr->next = cmd;
-        }
-        tail = cmd;
-        
-        token = strtok_r(NULL, ";", &saveptr);
-    }
-    
-    free(copy);
-    return head;
-}
-
-// Main parsing function
-struct parsed_command *parse_input(const char *input) {
-    if (!input || strlen(input) == 0) {
+static char *dup_range(const char *start, size_t len)
+{
+    char *out = malloc(len + 1);
+    if (!out)
+    {
         return NULL;
     }
-    
-    if (has_sequential(input)) {
-        return parse_sequential(input);
-    } else if (has_pipe(input)) {
-        return parse_pipeline(input);
-    } else {
-        return parse_simple_command(input);
-    }
+    memcpy(out, start, len);
+    out[len] = '\0';
+    return out;
 }
 
-// Free redirection structures
-void free_redirection(struct redirection *redir) {
-    while (redir) {
-        struct redirection *next = redir->next;
-        free(redir->filename);
-        free(redir);
-        redir = next;
+static struct token lex_token(const char **cur)
+{
+    skip_ws(cur);
+    if (**cur == '\0')
+    {
+        return (struct token){TOK_END, NULL};
     }
-}
 
-// Free command structures
-void free_command(struct parsed_command *cmd) {
-    while (cmd) {
-        struct parsed_command *next = cmd->next;
-        if (cmd->argv) {
-            free_args(cmd->argv, cmd->argc);
+    char c = **cur;
+    if (c == '|')
+    {
+        (*cur)++;
+        return (struct token){TOK_PIPE, NULL};
+    }
+    if (c == ';')
+    {
+        (*cur)++;
+        return (struct token){TOK_SEMI, NULL};
+    }
+    if (c == '&')
+    {
+        (*cur)++;
+        return (struct token){TOK_AMP, NULL};
+    }
+    if (c == '<')
+    {
+        (*cur)++;
+        return (struct token){TOK_LT, NULL};
+    }
+    if (c == '>')
+    {
+        (*cur)++;
+        if (**cur == '>')
+        {
+            (*cur)++;
+            return (struct token){TOK_DGREAT, NULL};
         }
-        free_redirection(cmd->redirections);
+        return (struct token){TOK_GT, NULL};
+    }
+
+    const char *start = *cur;
+    while (**cur)
+    {
+        c = **cur;
+        if (isspace((unsigned char)c) || c == '|' || c == ';' || c == '&' || c == '<' || c == '>')
+        {
+            break;
+        }
+        (*cur)++;
+    }
+    if (*cur == start)
+    {
+        return (struct token){TOK_INVALID, NULL};
+    }
+    return (struct token){TOK_WORD, dup_range(start, (size_t)(*cur - start))};
+}
+
+static void tokenizer_init(struct tokenizer *tz, const char *input)
+{
+    tz->cur = input ? input : "";
+    tz->has_lookahead = 0;
+    tz->lookahead.type = TOK_INVALID;
+    tz->lookahead.text = NULL;
+}
+
+static struct token tokenizer_peek(struct tokenizer *tz)
+{
+    if (!tz->has_lookahead)
+    {
+        tz->lookahead = lex_token(&tz->cur);
+        tz->has_lookahead = 1;
+    }
+    return tz->lookahead;
+}
+
+static struct token tokenizer_next(struct tokenizer *tz)
+{
+    struct token tok = tokenizer_peek(tz);
+    tz->has_lookahead = 0;
+    tz->lookahead.type = TOK_INVALID;
+    tz->lookahead.text = NULL;
+    return tok;
+}
+
+static void free_command_node(struct command *cmd)
+{
+    while (cmd)
+    {
+        struct command *next = cmd->next;
+        free_args(cmd->argv, cmd->argc);
+        free(cmd->input_file);
+        free(cmd->output_file);
         free(cmd);
         cmd = next;
     }
+}
+
+static void free_group_list(struct command_group *grp)
+{
+    while (grp)
+    {
+        struct command_group *next = grp->next;
+        free_command_node(grp->pipeline);
+        free(grp);
+        grp = next;
+    }
+}
+
+static struct command *command_new(void)
+{
+    return calloc(1, sizeof(struct command));
+}
+
+static int command_append_arg(struct command *cmd, char *word)
+{
+    char **tmp = realloc(cmd->argv, sizeof(char *) * (size_t)(cmd->argc + 2));
+    if (!tmp)
+    {
+        free(word);
+        return 0;
+    }
+    cmd->argv = tmp;
+    cmd->argv[cmd->argc++] = word;
+    cmd->argv[cmd->argc] = NULL;
+    return 1;
+}
+
+static int parse_atomic(struct tokenizer *tz, struct command **out_cmd)
+{
+    struct token tok = tokenizer_next(tz);
+    if (tok.type != TOK_WORD)
+    {
+        free_token(&tok);
+        return 0;
+    }
+
+    struct command *cmd = command_new();
+    if (!cmd)
+    {
+        free_token(&tok);
+        return 0;
+    }
+    if (!command_append_arg(cmd, tok.text))
+    {
+        free(cmd);
+        free_token(&tok);
+        return 0;
+    }
+
+    for (;;)
+    {
+        struct token next = tokenizer_peek(tz);
+        if (next.type == TOK_WORD)
+        {
+            next = tokenizer_next(tz);
+            if (!command_append_arg(cmd, next.text))
+            {
+                free_command_node(cmd);
+                free_token(&next);
+                return 0;
+            }
+            continue;
+        }
+        if (next.type == TOK_LT || next.type == TOK_GT || next.type == TOK_DGREAT)
+        {
+            next = tokenizer_next(tz);
+            struct token filename = tokenizer_next(tz);
+            if (filename.type != TOK_WORD)
+            {
+                free_token(&filename);
+                free_command_node(cmd);
+                return 0;
+            }
+            if (next.type == TOK_LT)
+            {
+                free(cmd->input_file);
+                cmd->input_file = filename.text;
+            }
+            else
+            {
+                free(cmd->output_file);
+                cmd->output_file = filename.text;
+                cmd->append_output = (next.type == TOK_DGREAT);
+            }
+            continue;
+        }
+        break;
+    }
+
+    *out_cmd = cmd;
+    return 1;
+}
+
+static int parse_pipeline(struct tokenizer *tz, struct command **out_head)
+{
+    struct command *head = NULL;
+    struct command *tail = NULL;
+
+    for (;;)
+    {
+        struct command *cmd = NULL;
+        if (!parse_atomic(tz, &cmd))
+        {
+            free_command_node(head);
+            return 0;
+        }
+
+        if (!head)
+        {
+            head = tail = cmd;
+        }
+        else
+        {
+            tail->next = cmd;
+            tail = cmd;
+        }
+
+        struct token next = tokenizer_peek(tz);
+        if (next.type == TOK_PIPE)
+        {
+            tokenizer_next(tz);
+            struct token after = tokenizer_peek(tz);
+            if (after.type != TOK_WORD)
+            {
+                free_command_node(head);
+                return 0;
+            }
+            continue;
+        }
+        if (next.type == TOK_WORD || next.type == TOK_LT || next.type == TOK_GT || next.type == TOK_DGREAT)
+        {
+            free_command_node(head);
+            return 0;
+        }
+        break;
+    }
+
+    *out_head = head;
+    return 1;
+}
+
+static int parse_groups(struct tokenizer *tz, struct command_group **out_groups)
+{
+    struct command_group *head = NULL;
+    struct command_group *tail = NULL;
+
+    for (;;)
+    {
+        struct token next = tokenizer_peek(tz);
+        if (next.type == TOK_END)
+        {
+            break;
+        }
+        if (next.type != TOK_WORD)
+        {
+            free_group_list(head);
+            return 0;
+        }
+
+        struct command_group *grp = calloc(1, sizeof(struct command_group));
+        if (!grp)
+        {
+            free_group_list(head);
+            return 0;
+        }
+
+        if (!parse_pipeline(tz, &grp->pipeline))
+        {
+            free(grp);
+            free_group_list(head);
+            return 0;
+        }
+
+        if (!head)
+        {
+            head = tail = grp;
+        }
+        else
+        {
+            tail->next = grp;
+            tail = grp;
+        }
+
+        next = tokenizer_peek(tz);
+        if (next.type == TOK_SEMI || next.type == TOK_AMP)
+        {
+            tokenizer_next(tz);
+            if (next.type == TOK_AMP)
+            {
+                tail->background = 1;
+            }
+
+            struct token after = tokenizer_peek(tz);
+            if (after.type == TOK_END)
+            {
+                if (next.type == TOK_SEMI)
+                {
+                    free_group_list(head);
+                    return 0;
+                }
+                break;
+            }
+            if (after.type != TOK_WORD)
+            {
+                free_group_list(head);
+                return 0;
+            }
+            continue;
+        }
+        if (next.type != TOK_END)
+        {
+            free_group_list(head);
+            return 0;
+        }
+        break;
+    }
+
+    *out_groups = head;
+    return 1;
+}
+
+int validate_parse(const char *input)
+{
+    struct parsed_command *cmd = parse_input(input);
+    if (!cmd && input && *input)
+    {
+        return 0;
+    }
+    if (cmd)
+    {
+        free_command(cmd);
+    }
+    return 1;
+}
+
+struct parsed_command *parse_input(const char *input)
+{
+    if (!input)
+    {
+        return NULL;
+    }
+
+    struct parsed_command *parsed = calloc(1, sizeof(struct parsed_command));
+    if (!parsed)
+    {
+        return NULL;
+    }
+    parsed->raw = strdup_safe(input);
+    if (!parsed->raw)
+    {
+        free(parsed);
+        return NULL;
+    }
+
+    struct tokenizer tz;
+    tokenizer_init(&tz, input);
+    if (!parse_groups(&tz, &parsed->groups))
+    {
+        free(parsed->raw);
+        free(parsed);
+        return NULL;
+    }
+
+    struct token final = tokenizer_peek(&tz);
+    if (final.type != TOK_END)
+    {
+        free_command(parsed);
+        return NULL;
+    }
+
+    return parsed;
+}
+
+void free_command(struct parsed_command *cmd)
+{
+    if (!cmd)
+    {
+        return;
+    }
+    struct command_group *grp = cmd->groups;
+    while (grp)
+    {
+        struct command_group *next = grp->next;
+        free_command_node(grp->pipeline);
+        free(grp);
+        grp = next;
+    }
+    free(cmd->raw);
+    free(cmd);
 }

@@ -1,294 +1,395 @@
-#include <unistd.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <fcntl.h>
-#include <signal.h>
-#include "parser.h"
+#include <unistd.h>
+
 #include "builtins.h"
-#include "utils.h"
 #include "jobs.h"
+#include "parser.h"
+#include "shell.h"
 
-// Function prototypes
-int apply_redirections(struct redirection *redirections);
-int execute_single_command(struct parsed_command *cmd);
-int execute_pipeline(struct parsed_command *cmd_list);
-int execute_sequential(struct parsed_command *cmd_list);
-void restore_stdio(int stdin_backup, int stdout_backup);
+static void write_message(const char *msg)
+{
+    write(STDOUT_FILENO, msg, strlen(msg));
+}
 
-// Apply redirections for a command
-int apply_redirections(struct redirection *redirections) {
-    struct redirection *redir = redirections;
-    while (redir) {
-        int fd;
-        switch (redir->type) {
-            case REDIRECT_INPUT:
-                fd = open(redir->filename, O_RDONLY);
-                if (fd < 0) {
-                    fprintf(stderr, "No such file or directory\n");
-                    return -1;
-                }
-                if (dup2(fd, STDIN_FILENO) < 0) {
-                    perror("dup2 input");
-                    close(fd);
-                    return -1;
-                }
-                close(fd);
-                break;
-                
-            case REDIRECT_OUTPUT:
-                fd = open(redir->filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-                if (fd < 0) {
-                    fprintf(stderr, "Unable to create file for writing\n");
-                    return -1;
-                }
-                if (dup2(fd, STDOUT_FILENO) < 0) {
-                    perror("dup2 output");
-                    close(fd);
-                    return -1;
-                }
-                close(fd);
-                break;
-                
-            case REDIRECT_APPEND:
-                fd = open(redir->filename, O_WRONLY | O_CREAT | O_APPEND, 0644);
-                if (fd < 0) {
-                    fprintf(stderr, "Unable to create file for writing\n");
-                    return -1;
-                }
-                if (dup2(fd, STDOUT_FILENO) < 0) {
-                    perror("dup2 append");
-                    close(fd);
-                    return -1;
-                }
-                close(fd);
-                break;
-                
-            case REDIRECT_NONE:
-                break;
+static void restore_stdio(int in_backup, int out_backup)
+{
+    if (in_backup >= 0)
+    {
+        dup2(in_backup, STDIN_FILENO);
+        close(in_backup);
+    }
+    if (out_backup >= 0)
+    {
+        dup2(out_backup, STDOUT_FILENO);
+        close(out_backup);
+    }
+}
+
+void shell_set_foreground_pgid(pid_t pgid)
+{
+    shell_state.fg_pgid = pgid;
+}
+
+pid_t shell_get_foreground_pgid(void)
+{
+    return shell_state.fg_pgid;
+}
+
+static int apply_redirections(const struct command *cmd)
+{
+    if (!cmd)
+    {
+        return 0;
+    }
+
+    if (cmd->input_file)
+    {
+        int fd = open(cmd->input_file, O_RDONLY);
+        if (fd < 0)
+        {
+            puts("No such file or directory");
+            return -1;
         }
-        redir = redir->next;
+        if (dup2(fd, STDIN_FILENO) < 0)
+        {
+            close(fd);
+            return -1;
+        }
+        close(fd);
+    }
+
+    if (cmd->output_file)
+    {
+        int flags = O_WRONLY | O_CREAT | (cmd->append_output ? O_APPEND : O_TRUNC);
+        int fd = open(cmd->output_file, flags, 0644);
+        if (fd < 0)
+        {
+            puts("Unable to create file for writing");
+            return -1;
+        }
+        if (dup2(fd, STDOUT_FILENO) < 0)
+        {
+            close(fd);
+            return -1;
+        }
+        close(fd);
+    }
+
+    return 0;
+}
+
+static int wait_for_pid(pid_t pid, const char *raw, int background_job)
+{
+    int status = 0;
+    pid_t ret;
+    do
+    {
+        ret = waitpid(pid, &status, WUNTRACED);
+    } while (ret < 0 && errno == EINTR);
+
+    shell_set_foreground_pgid(0);
+
+    if (ret > 0 && WIFSTOPPED(status))
+    {
+        int job_num = jobs_add(pid, raw, JOB_STOPPED);
+        if (job_num > 0)
+        {
+            struct job *job = jobs_lookup(job_num);
+            if (job)
+            {
+                printf("[%d] Stopped %s\n", job->job_num, job->name ? job->name : "");
+            }
+        }
+        return 128;
+    }
+
+    if (background_job)
+    {
+        return 0;
+    }
+
+    if (ret > 0 && WIFEXITED(status))
+    {
+        return WEXITSTATUS(status);
+    }
+    if (ret > 0 && WIFSIGNALED(status))
+    {
+        return 128 + WTERMSIG(status);
     }
     return 0;
 }
 
-// Execute a single command (may be builtin or external)
-int execute_single_command(struct parsed_command *cmd) {
-    if (!cmd || cmd->argc <= 0 || !cmd->argv[0]) return 0;
-    
-    // Handle builtin commands
-    if (is_builtin(cmd->argv[0])) {
-        // For builtins, apply redirections in the parent process
+static int execute_one_foreground(struct command *cmd, const char *raw)
+{
+    if (!cmd || cmd->argc == 0)
+    {
+        return 0;
+    }
+
+    if (is_builtin(cmd->argv[0]))
+    {
         int stdin_backup = dup(STDIN_FILENO);
         int stdout_backup = dup(STDOUT_FILENO);
-        
-        if (cmd->redirections && apply_redirections(cmd->redirections) < 0) {
+        if (apply_redirections(cmd) < 0)
+        {
             restore_stdio(stdin_backup, stdout_backup);
-            return -1;
+            return 1;
         }
-        
-        int result = run_builtin(cmd);
-        
-        // Restore original stdio
+        int rc = run_builtin(cmd);
+        fflush(stdout);
+        fflush(stderr);
         restore_stdio(stdin_backup, stdout_backup);
-        return result;
+        (void)raw;
+        return rc;
     }
-    
-    // Handle external commands
+
     pid_t pid = fork();
-    if (pid == 0) {
-        // Child process
-        if (cmd->redirections) {
-            if (apply_redirections(cmd->redirections) < 0) {
-                _exit(1);
-            }
-        }
-        
-        execvp(cmd->argv[0], cmd->argv);
-        print_error("Command not found!");
-        _exit(1);
-    } else if (pid > 0) {
-        // Parent process
-        if (cmd->background) {
-            // Add to job list for background processes
-            char *cmdline = malloc(1024);
-            cmdline[0] = '\0';
-            for (int i = 0; i < cmd->argc; i++) {
-                if (i > 0) strcat(cmdline, " ");
-                strcat(cmdline, cmd->argv[i]);
-            }
-            jobs_add(pid, cmdline, JOB_RUNNING);
-            printf("[%d] %d\n", 1, pid);  // Simple job numbering
-            free(cmdline);
-            return 0;
-        } else {
-            // Wait for foreground process
-            int status;
-            waitpid(pid, &status, 0);
-            return WEXITSTATUS(status);
-        }
-    } else {
-        perror("fork");
-        return -1;
+    if (pid < 0)
+    {
+        return 1;
     }
+    if (pid == 0)
+    {
+        setpgid(0, 0);
+        if (apply_redirections(cmd) < 0)
+        {
+            _exit(1);
+        }
+        execvp(cmd->argv[0], cmd->argv);
+        write_message("Command not found!\n");
+        _exit(1);
+    }
+
+    setpgid(pid, pid);
+    shell_set_foreground_pgid(pid);
+    int rc = wait_for_pid(pid, raw, 0);
+    if (rc != 128)
+    {
+        jobs_remove(pid);
+    }
+    return rc;
 }
 
-// Execute a pipeline of commands
-int execute_pipeline(struct parsed_command *cmd_list) {
-    if (!cmd_list) return 0;
-    
-    struct parsed_command *cmd = cmd_list;
-    int pipe_count = 0;
-    
-    // Count commands in pipeline
-    struct parsed_command *temp = cmd;
-    while (temp) {
-        pipe_count++;
-        temp = temp->next;
-    }
-    
-    if (pipe_count == 1) {
-        return execute_single_command(cmd);
-    }
-    
-    // Create pipes
-    int pipes[pipe_count - 1][2];
-    for (int i = 0; i < pipe_count - 1; i++) {
-        if (pipe(pipes[i]) < 0) {
-            perror("pipe");
-            return -1;
-        }
-    }
-    
-    // Execute each command in the pipeline
-    int cmd_index = 0;
-    while (cmd) {
-        pid_t pid = fork();
-        if (pid == 0) {
-            // Child process
-            
-            // Handle input
-            if (cmd_index > 0) {
-                // Not the first command, read from previous pipe
-                if (dup2(pipes[cmd_index - 1][0], STDIN_FILENO) < 0) {
-                    perror("dup2 input pipe");
-                    _exit(1);
-                }
-            }
-            
-            // Handle output
-            if (cmd->next) {
-                // Not the last command, write to next pipe
-                if (dup2(pipes[cmd_index][1], STDOUT_FILENO) < 0) {
-                    perror("dup2 output pipe");
-                    _exit(1);
-                }
-            }
-            
-            // Close all pipe file descriptors
-            for (int i = 0; i < pipe_count - 1; i++) {
-                close(pipes[i][0]);
-                close(pipes[i][1]);
-            }
-            
-            // Apply additional redirections
-            if (cmd->redirections) {
-                if (apply_redirections(cmd->redirections) < 0) {
-                    _exit(1);
-                }
-            }
-            
-            // Execute the command
-            if (is_builtin(cmd->argv[0])) {
-                int result = run_builtin(cmd);
-                _exit(result);
-            } else {
-                execvp(cmd->argv[0], cmd->argv);
-                print_error("Command not found!");
-                _exit(1);
-            }
-        } else if (pid < 0) {
-            perror("fork");
-            return -1;
-        }
-        
-        cmd = cmd->next;
-        cmd_index++;
-    }
-    
-    // Close all pipe file descriptors in parent
-    for (int i = 0; i < pipe_count - 1; i++) {
+static void close_pipe_fds(int (*pipes)[2], int count)
+{
+    for (int i = 0; i < count; ++i)
+    {
         close(pipes[i][0]);
         close(pipes[i][1]);
     }
-    
-    // Wait for all children
-    int last_status = 0;
-    for (int i = 0; i < pipe_count; i++) {
-        int status;
-        wait(&status);
-        if (i == pipe_count - 1) {
-            last_status = WEXITSTATUS(status);
-        }
-    }
-    
-    return last_status;
 }
 
-// Execute sequential commands
-int execute_sequential(struct parsed_command *cmd_list) {
-    struct parsed_command *cmd = cmd_list;
-    int last_status = 0;
-    
-    while (cmd) {
-        if (cmd->type == CMD_PIPE) {
-            last_status = execute_pipeline(cmd);
-            // Skip to the end of this pipeline
-            while (cmd->next && cmd->next->type == CMD_PIPE) {
-                cmd = cmd->next;
+static int execute_pipeline_foreground(struct command *head, const char *raw)
+{
+    int count = 0;
+    for (struct command *c = head; c; c = c->next)
+    {
+        ++count;
+    }
+    if (count <= 1)
+    {
+        return execute_one_foreground(head, raw);
+    }
+
+    int (*pipes)[2] = calloc((size_t)(count - 1), sizeof(int[2]));
+    pid_t *pids = calloc((size_t)count, sizeof(pid_t));
+    if (!pipes || !pids)
+    {
+        free(pipes);
+        free(pids);
+        return 1;
+    }
+    for (int i = 0; i < count - 1; ++i)
+    {
+        if (pipe(pipes[i]) < 0)
+        {
+            close_pipe_fds(pipes, i);
+            free(pipes);
+            free(pids);
+            return 1;
+        }
+    }
+
+    struct command *cmd = head;
+    pid_t leader = -1;
+    for (int i = 0; i < count; ++i, cmd = cmd->next)
+    {
+        pid_t pid = fork();
+        if (pid < 0)
+        {
+            close_pipe_fds(pipes, count - 1);
+            free(pipes);
+            free(pids);
+            return 1;
+        }
+        if (pid == 0)
+        {
+            if (leader == -1)
+            {
+                leader = getpid();
             }
-        } else {
-            last_status = execute_single_command(cmd);
+            setpgid(0, leader == -1 ? 0 : leader);
+
+            if (i > 0)
+            {
+                dup2(pipes[i - 1][0], STDIN_FILENO);
+            }
+            if (i < count - 1)
+            {
+                dup2(pipes[i][1], STDOUT_FILENO);
+            }
+            close_pipe_fds(pipes, count - 1);
+            if (apply_redirections(cmd) < 0)
+            {
+                _exit(1);
+            }
+            if (is_builtin(cmd->argv[0]))
+            {
+                int rc = run_builtin(cmd);
+                fflush(stdout);
+                fflush(stderr);
+                _exit(rc);
+            }
+            execvp(cmd->argv[0], cmd->argv);
+            write_message("Command not found!\n");
+            _exit(1);
         }
-        cmd = cmd->next;
+        if (leader == -1)
+        {
+            leader = pid;
+            shell_set_foreground_pgid(leader);
+        }
+        setpgid(pid, leader);
+        pids[i] = pid;
     }
-    
-    return last_status;
+
+    close_pipe_fds(pipes, count - 1);
+    free(pipes);
+
+    int rc = 0;
+    for (int i = 0; i < count; ++i)
+    {
+        int status = 0;
+        pid_t ret;
+        do
+        {
+            ret = waitpid(pids[i], &status, WUNTRACED);
+        } while (ret < 0 && errno == EINTR);
+        if (ret > 0 && WIFSTOPPED(status))
+        {
+            int job_num = jobs_add(leader, raw, JOB_STOPPED);
+            if (job_num > 0)
+            {
+                struct job *job = jobs_lookup(job_num);
+                if (job)
+                {
+                    printf("[%d] Stopped %s\n", job->job_num, job->name ? job->name : "");
+                }
+            }
+            rc = 128;
+            break;
+        }
+        if (ret > 0 && WIFSIGNALED(status))
+        {
+            rc = 128 + WTERMSIG(status);
+        }
+        else if (ret > 0 && WIFEXITED(status))
+        {
+            rc = WEXITSTATUS(status);
+        }
+    }
+
+    shell_set_foreground_pgid(0);
+    free(pids);
+    return rc;
 }
 
-// Restore stdio file descriptors
-void restore_stdio(int stdin_backup, int stdout_backup) {
-    if (stdin_backup >= 0) {
-        dup2(stdin_backup, STDIN_FILENO);
-        close(stdin_backup);
+static int execute_pipeline_background(struct command *head, const char *raw)
+{
+    pid_t pid = fork();
+    if (pid < 0)
+    {
+        return 1;
     }
-    if (stdout_backup >= 0) {
-        dup2(stdout_backup, STDOUT_FILENO);
-        close(stdout_backup);
+    if (pid == 0)
+    {
+        setpgid(0, 0);
+        if (head && !head->input_file) {
+            int devnull = open("/dev/null", O_RDONLY);
+            if (devnull >= 0) {
+                dup2(devnull, STDIN_FILENO);
+                close(devnull);
+            }
+        }
+        int rc = execute_pipeline_foreground(head, raw);
+        _exit(rc);
     }
+
+    setpgid(pid, pid);
+    int job_num = jobs_add(pid, raw, JOB_RUNNING);
+    if (job_num > 0)
+    {
+        printf("[%d] %d\n", job_num, (int)pid);
+    }
+    return 0;
 }
 
-// Main execution function
-void execute_command(struct parsed_command *cmd) {
-    if (!cmd) return;
-    
-    switch (cmd->type) {
-        case CMD_SIMPLE:
-            execute_single_command(cmd);
-            break;
-        case CMD_PIPE:
-            execute_pipeline(cmd);
-            break;
-        case CMD_SEQUENTIAL:
-            execute_sequential(cmd);
-            break;
-        case CMD_CONDITIONAL:
-            // TODO: Implement conditional execution (&&)
-            execute_sequential(cmd);
-            break;
-        default:
-            execute_single_command(cmd);
-            break;
+static int execute_group(struct command_group *group, const char *raw)
+{
+    if (!group || !group->pipeline)
+    {
+        return 0;
+    }
+    if (group->background)
+    {
+        return execute_pipeline_background(group->pipeline, raw);
+    }
+    return execute_pipeline_foreground(group->pipeline, raw);
+}
+
+int execute_line(const char *line, int record_history)
+{
+    if (!line)
+    {
+        return 0;
+    }
+
+    struct parsed_command *parsed = parse_input(line);
+    if (!parsed)
+    {
+        puts("Invalid Syntax!");
+        return 1;
+    }
+
+    if (record_history)
+    {
+        history_record_line(parsed);
+    }
+
+    int rc = 0;
+    for (struct command_group *grp = parsed->groups; grp; grp = grp->next)
+    {
+        rc = execute_group(grp, parsed->raw);
+    }
+
+    free_command(parsed);
+    return rc;
+}
+
+void execute_command(struct parsed_command *cmd)
+{
+    if (!cmd)
+    {
+        return;
+    }
+    if (cmd->raw)
+    {
+        execute_line(cmd->raw, 0);
     }
 }

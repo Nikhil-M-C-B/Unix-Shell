@@ -1,95 +1,106 @@
+#include <ctype.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
-#include <signal.h>
-#include <sys/wait.h>
-#include "shell.h"
-#include "prompt.h"
+
 #include "parser.h"
+#include "prompt.h"
+#include "shell.h"
 #include "jobs.h"
 
 struct shell_state shell_state;
-static volatile int sigint_received = 0;
-static volatile int sigtstp_received = 0;
 
-// Forward declaration
-void execute_command(struct parsed_command *cmd);
-void sigint_handler(int sig);
-void sigtstp_handler(int sig);
-void sigchld_handler(int sig);
+extern int execute_line(const char *line, int record_history);
 
-// Signal handlers
-void sigint_handler(int sig) {
+static void sigint_handler(int sig)
+{
     (void)sig;
-    sigint_received = 1;
-    write(STDOUT_FILENO, "\n", 1);
-}
-
-void sigtstp_handler(int sig) {
-    (void)sig;
-    sigtstp_received = 1;
-}
-
-void sigchld_handler(int sig) {
-    (void)sig;
-    // Reap zombie children
-    pid_t pid;
-    int status;
-    while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
-        // Check if it's a background job and notify
-        // This is a simplified version - you might want to enhance it
-        if (WIFEXITED(status)) {
-            printf("\n%s with pid %d exited normally\n", "Background job", pid);
-        }
-        jobs_remove(pid);
+    pid_t pgid = shell_get_foreground_pgid();
+    if (pgid > 0)
+    {
+        kill(-pgid, SIGINT);
+        write(STDOUT_FILENO, "\n", 1);
     }
 }
 
-int main(void) {
-    // Set up signal handlers
-    struct sigaction sa_int, sa_tstp, sa_chld;
-    
-    sa_int.sa_handler = sigint_handler;
-    sigemptyset(&sa_int.sa_mask);
-    sa_int.sa_flags = SA_RESTART;
-    sigaction(SIGINT, &sa_int, NULL);
-    
-    sa_tstp.sa_handler = sigtstp_handler;
-    sigemptyset(&sa_tstp.sa_mask);
-    sa_tstp.sa_flags = SA_RESTART;
-    sigaction(SIGTSTP, &sa_tstp, NULL);
-    
-    sa_chld.sa_handler = sigchld_handler;
-    sigemptyset(&sa_chld.sa_mask);
-    sa_chld.sa_flags = SA_RESTART | SA_NOCLDSTOP;
-    sigaction(SIGCHLD, &sa_chld, NULL);
-    
-    jobs_init();
-    init_prompt();
-    shell_loop();
-    return 0;
+static void sigtstp_handler(int sig)
+{
+    (void)sig;
+    pid_t pgid = shell_get_foreground_pgid();
+    if (pgid > 0)
+    {
+        kill(-pgid, SIGTSTP);
+        write(STDOUT_FILENO, "\n", 1);
+    }
 }
 
-void shell_loop(void) {
+static void install_handlers(void)
+{
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESTART;
+
+    sa.sa_handler = sigint_handler;
+    sigaction(SIGINT, &sa, NULL);
+
+    sa.sa_handler = sigtstp_handler;
+    sigaction(SIGTSTP, &sa, NULL);
+}
+
+void shell_loop(void)
+{
     char *line = NULL;
-    size_t len = 0;
-    while (1) {
+    size_t cap = 0;
+
+    for (;;)
+    {
+        jobs_reap_completed();
         display_prompt();
-        if (getline(&line, &len, stdin) == -1) {
-            printf("\nlogout\n");
+        ssize_t nread = getline(&line, &cap, stdin);
+        if (nread < 0)
+        {
+            puts("logout");
+            jobs_kill_all();
             break;
         }
-        if (!validate_parse(line)) {
-            puts("Invalid Syntax!");
+
+        while (nread > 0 && (line[nread - 1] == '\n' || line[nread - 1] == '\r'))
+        {
+            line[--nread] = '\0';
+        }
+        
+        int only_ws = 1;
+        for (int i = 0; i < nread; i++) {
+            if (!isspace((unsigned char)line[i])) {
+                only_ws = 0;
+                break;
+            }
+        }
+        if (only_ws)
+        {
             continue;
         }
-        struct parsed_command *cmd = parse_input(line);
-        if (cmd && cmd->argc > 0 && cmd->argv[0]) {
-            execute_command(cmd);
-        }
-        if (cmd) {
-            free_command(cmd);
-        }
+
+        execute_line(line, 1);
     }
     free(line);
+}
+
+int main(void)
+{
+    if (!getcwd(shell_state.home, sizeof(shell_state.home)))
+    {
+        strcpy(shell_state.home, ".");
+    }
+    shell_state.prev_dir[0] = '\0';
+    shell_state.fg_pgid = 0;
+
+    jobs_init();
+    init_prompt();
+    install_handlers();
+    shell_loop();
+    return 0;
 }

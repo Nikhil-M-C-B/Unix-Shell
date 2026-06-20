@@ -1,333 +1,493 @@
-#include <string.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
 #include <dirent.h>
-#include <sys/stat.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <pwd.h>
+#include <signal.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
 #include "builtins.h"
 #include "jobs.h"
-#include "utils.h"
+#include "shell.h"
 
-// Global variables for directory history
-static char *prev_dir = NULL;
-static char **history = NULL;
+extern int execute_line(const char *line, int record_history);
+
+static char *history_entries[15];
 static int history_count = 0;
-static int history_capacity = 0;
-static const int MAX_HISTORY = 1000;
+static int history_loaded = 0;
+static const char *history_filename = "/.mini_shell_history";
 
-int is_builtin(const char *cmd) {
-    return !strcmp(cmd, "hop") || !strcmp(cmd, "reveal") || !strcmp(cmd, "log") || 
-           !strcmp(cmd, "echo") || !strcmp(cmd, "activities") || !strcmp(cmd, "bg") || 
-           !strcmp(cmd, "fg");
+static void history_free_all(void)
+{
+    for (int i = 0; i < history_count; ++i)
+    {
+        free(history_entries[i]);
+        history_entries[i] = NULL;
+    }
+    history_count = 0;
 }
 
-static void add_to_history(const char *command) {
-    // Don't add log commands to history
-    if (strncmp(command, "log", 3) == 0) return;
-    
-    // Don't add if same as last command
-    if (history_count > 0 && strcmp(history[history_count-1], command) == 0) {
+static const char *history_path(void)
+{
+    static char path[PATH_MAX];
+    if (path[0] == '\0')
+    {
+        snprintf(path, sizeof(path), "%s%s", shell_state.home, history_filename);
+    }
+    return path;
+}
+
+static void history_save(void)
+{
+    FILE *fp = fopen(history_path(), "w");
+    if (!fp)
+    {
         return;
     }
-    
-    // Expand history array if needed
-    if (history_count >= history_capacity) {
-        history_capacity = history_capacity == 0 ? 10 : history_capacity * 2;
-        history = realloc(history, history_capacity * sizeof(char*));
+    for (int i = 0; i < history_count; ++i)
+    {
+        fprintf(fp, "%s\n", history_entries[i]);
     }
-    
-    // Add command
-    history[history_count] = strdup(command);
-    history_count++;
-    
-    // Keep only MAX_HISTORY items
-    if (history_count > MAX_HISTORY) {
-        free(history[0]);
-        for (int i = 1; i < history_count; i++) {
-            history[i-1] = history[i];
-        }
-        history_count--;
-    }
+    fclose(fp);
 }
 
-static int builtin_echo(struct parsed_command *cmd) {
-    for (int i = 1; i < cmd->argc; i++) {
-        if (i > 1) printf(" ");
-        printf("%s", cmd->argv[i]);
+static void history_load(void)
+{
+    if (history_loaded)
+    {
+        return;
     }
-    printf("\n");
-    return 0;
-}
+    history_loaded = 1;
 
-static int builtin_hop(struct parsed_command *cmd) {
-    char *target_dir = NULL;
-    char *current_cwd = getcwd(NULL, 0);
-    
-    if (cmd->argc == 1) {
-        // No arguments - go to home
-        target_dir = getenv("HOME");
-    } else if (cmd->argc == 2) {
-        if (strcmp(cmd->argv[1], "-") == 0) {
-            // Go to previous directory
-            if (prev_dir == NULL) {
-                // Do nothing when prev_dir is null
-                free(current_cwd);
-                return 0;
-            }
-            target_dir = prev_dir;
-        } else {
-            target_dir = cmd->argv[1];
-        }
-    } else {
-        // Multiple arguments - process each one
-        for (int i = 1; i < cmd->argc; i++) {
-            char *old_cwd = getcwd(NULL, 0);
-            
-            if (strcmp(cmd->argv[i], "-") == 0) {
-                if (prev_dir != NULL && chdir(prev_dir) == 0) {
-                    free(prev_dir);
-                    prev_dir = old_cwd;
-                } else {
-                    printf("No such directory!\n");
-                    free(old_cwd);
-                }
-            } else if (strcmp(cmd->argv[i], "~") == 0) {
-                char *home = getenv("HOME");
-                if (home && chdir(home) == 0) {
-                    free(prev_dir);
-                    prev_dir = old_cwd;
-                } else {
-                    printf("No such directory!\n");
-                    free(old_cwd);
-                }
-            } else if (strcmp(cmd->argv[i], ".") == 0) {
-                free(old_cwd); // Stay in current directory
-            } else if (strcmp(cmd->argv[i], "..") == 0) {
-                if (chdir("..") == 0) {
-                    free(prev_dir);
-                    prev_dir = old_cwd;
-                } else {
-                    printf("No such directory!\n");
-                    free(old_cwd);
-                }
-            } else {
-                if (chdir(cmd->argv[i]) == 0) {
-                    free(prev_dir);
-                    prev_dir = old_cwd;
-                } else {
-                    printf("No such directory!\n");
-                    free(old_cwd);
-                }
-            }
-        }
-        free(current_cwd);
-        return 0;
+    FILE *fp = fopen(history_path(), "r");
+    if (!fp)
+    {
+        return;
     }
-    
-    if (target_dir == NULL) {
-        free(current_cwd);
-        return 0;
-    }
-    
-    // Expand tilde if needed
-    char *expanded_target = target_dir;
-    int should_free_expanded = 0;
-    if (target_dir && target_dir[0] == '~') {
-        char *home = getenv("HOME");
-        if (home) {
-            if (strlen(target_dir) == 1) {
-                expanded_target = home;
-            } else if (target_dir[1] == '/') {
-                expanded_target = malloc(strlen(home) + strlen(target_dir));
-                sprintf(expanded_target, "%s%s", home, target_dir + 1);
-                should_free_expanded = 1;
-            }
-        }
-    }
-    
-    // Change directory
-    if (chdir(expanded_target) != 0) {
-        printf("No such directory!\n");
-        if (should_free_expanded) free(expanded_target);
-        free(current_cwd);
-        return 1;
-    }
-    
-    if (should_free_expanded) free(expanded_target);
-    
-    // Update prev_dir
-    if (cmd->argc == 2 && strcmp(cmd->argv[1], "-") == 0) {
-        // For 'hop -', current_cwd becomes the new prev_dir
-        prev_dir = current_cwd;
-    } else {
-        // For normal hop, save current directory as prev_dir
-        if (prev_dir) free(prev_dir);
-        prev_dir = current_cwd;
-    }
-    
-    return 0;
-}
 
-static int compare_strings(const void *a, const void *b) {
-    return strcmp(*(char**)a, *(char**)b);
-}
-
-static int builtin_reveal(struct parsed_command *cmd) {
-    char *target_dir = ".";
-    int show_hidden = 0;
-    int long_format = 0;
-    
-    // Parse arguments
-    for (int i = 1; i < cmd->argc; i++) {
-        if (strcmp(cmd->argv[i], "-") == 0) {
-            if (prev_dir == NULL) {
-                printf("No such directory!\n");
-                return 1;
-            }
-            target_dir = prev_dir;
-        } else if (cmd->argv[i][0] == '-' && strlen(cmd->argv[i]) > 1) {
-            for (size_t j = 1; j < strlen(cmd->argv[i]); j++) {
-                if (cmd->argv[i][j] == 'a') show_hidden = 1;
-                else if (cmd->argv[i][j] == 'l') long_format = 1;
-            }
-        } else {
-            // Check for too many non-flag arguments
-            int non_flag_count = 0;
-            for (int k = 1; k < cmd->argc; k++) {
-                if (cmd->argv[k][0] != '-') non_flag_count++;
-            }
-            if (non_flag_count > 1 || cmd->argc > 4) {
-                printf("reveal: Invalid Syntax!\n");
-                return 1;
-            }
-            target_dir = cmd->argv[i];
+    char *line = NULL;
+    size_t cap = 0;
+    ssize_t nread;
+    while ((nread = getline(&line, &cap, fp)) != -1)
+    {
+        while (nread > 0 && (line[nread - 1] == '\n' || line[nread - 1] == '\r'))
+        {
+            line[--nread] = '\0';
         }
-    }
-    
-    DIR *dir = opendir(target_dir);
-    if (!dir) {
-        printf("No such directory!\n");
-        return 1;
-    }
-    
-    // Collect entries
-    char **entries = malloc(1000 * sizeof(char*));
-    int count = 0;
-    
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != NULL) {
-        if (!show_hidden && entry->d_name[0] == '.') {
+        if (nread == 0)
+        {
             continue;
         }
-        entries[count] = strdup(entry->d_name);
-        count++;
+        if (history_count < 15)
+        {
+            history_entries[history_count++] = strdup(line);
+        }
+        else
+        {
+            free(history_entries[0]);
+            memmove(&history_entries[0], &history_entries[1], sizeof(char *) * 14);
+            history_entries[14] = strdup(line);
+        }
+    }
+    free(line);
+    fclose(fp);
+}
+
+static int parsed_contains_log(const struct parsed_command *parsed)
+{
+    if (!parsed)
+    {
+        return 0;
+    }
+    for (struct command_group *grp = parsed->groups; grp; grp = grp->next)
+    {
+        for (struct command *cmd = grp->pipeline; cmd; cmd = cmd->next)
+        {
+            if (cmd->argc > 0 && cmd->argv && cmd->argv[0] && strcmp(cmd->argv[0], "log") == 0)
+            {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+void history_record_line(const struct parsed_command *parsed)
+{
+    history_load();
+    if (!parsed || !parsed->raw || parsed->raw[0] == '\0')
+    {
+        return;
+    }
+    if (parsed_contains_log(parsed))
+    {
+        return;
+    }
+    if (history_count > 0 && strcmp(history_entries[history_count - 1], parsed->raw) == 0)
+    {
+        return;
+    }
+
+    if (history_count < 15)
+    {
+        history_entries[history_count++] = strdup(parsed->raw);
+    }
+    else
+    {
+        free(history_entries[0]);
+        memmove(&history_entries[0], &history_entries[1], sizeof(char *) * 14);
+        history_entries[14] = strdup(parsed->raw);
+    }
+    history_save();
+}
+
+static int is_hidden(const struct dirent *de)
+{
+    return de->d_name[0] == '.';
+}
+
+int is_builtin(const char *cmd)
+{
+    return cmd && (!strcmp(cmd, "hop") || !strcmp(cmd, "reveal") || !strcmp(cmd, "log") ||
+                   !strcmp(cmd, "activities") || !strcmp(cmd, "bg") ||
+                   !strcmp(cmd, "fg") || !strcmp(cmd, "ping"));
+}
+
+static int change_dir(const char *target)
+{
+    if (chdir(target) != 0)
+    {
+        puts("No such directory!");
+        return 0;
+    }
+    return 1;
+}
+
+static int builtin_hop(struct command *cmd)
+{
+    const char *home = shell_state.home;
+    char current[PATH_MAX];
+    if (!getcwd(current, sizeof(current)))
+    {
+        return 1;
+    }
+
+    if (cmd->argc == 1)
+    {
+        if (change_dir(home))
+        {
+            strncpy(shell_state.prev_dir, current, sizeof(shell_state.prev_dir) - 1);
+            shell_state.prev_dir[sizeof(shell_state.prev_dir) - 1] = '\0';
+        }
+        return 0;
+    }
+
+    for (int i = 1; i < cmd->argc; ++i)
+    {
+        char next[PATH_MAX];
+        if (!strcmp(cmd->argv[i], "."))
+        {
+            continue;
+        }
+        if (!strcmp(cmd->argv[i], ".."))
+        {
+            if (change_dir(".."))
+            {
+                strncpy(shell_state.prev_dir, current, sizeof(shell_state.prev_dir) - 1);
+                shell_state.prev_dir[sizeof(shell_state.prev_dir) - 1] = '\0';
+                if (getcwd(current, sizeof(current)))
+                {
+                    continue;
+                }
+            }
+            continue;
+        }
+        if (!strcmp(cmd->argv[i], "-"))
+        {
+            if (shell_state.prev_dir[0] == '\0')
+            {
+                continue;
+            }
+            strncpy(next, shell_state.prev_dir, sizeof(next) - 1);
+            next[sizeof(next) - 1] = '\0';
+        }
+        else if (!strcmp(cmd->argv[i], "~"))
+        {
+            strncpy(next, home, sizeof(next) - 1);
+            next[sizeof(next) - 1] = '\0';
+        }
+        else
+        {
+            strncpy(next, cmd->argv[i], sizeof(next) - 1);
+            next[sizeof(next) - 1] = '\0';
+        }
+
+        if (change_dir(next))
+        {
+            strncpy(shell_state.prev_dir, current, sizeof(shell_state.prev_dir) - 1);
+            shell_state.prev_dir[sizeof(shell_state.prev_dir) - 1] = '\0';
+            if (!getcwd(current, sizeof(current)))
+            {
+                current[0] = '\0';
+            }
+        }
+    }
+    return 0;
+}
+
+static int cmp_strptr(const void *a, const void *b)
+{
+    const char *const *sa = a;
+    const char *const *sb = b;
+    return strcmp(*sa, *sb);
+}
+
+static int builtin_reveal(struct command *cmd)
+{
+    int show_all = 0;
+    int linewise = 0;
+    const char *target = ".";
+    int seen_path = 0;
+
+    for (int i = 1; i < cmd->argc; ++i)
+    {
+        const char *arg = cmd->argv[i];
+        if (!seen_path && arg[0] == '-' && arg[1] != '\0')
+        {
+            for (size_t j = 1; arg[j] != '\0'; ++j)
+            {
+                if (arg[j] == 'a')
+                {
+                    show_all = 1;
+                }
+                else if (arg[j] == 'l')
+                {
+                    linewise = 1;
+                }
+            }
+            continue;
+        }
+        if (seen_path)
+        {
+            puts("reveal: Invalid Syntax!");
+            return 1;
+        }
+        seen_path = 1;
+        if (!strcmp(arg, "-"))
+        {
+            if (shell_state.prev_dir[0] == '\0')
+            {
+                puts("No such directory!");
+                return 1;
+            }
+            target = shell_state.prev_dir;
+        }
+        else if (!strcmp(arg, "~"))
+        {
+            target = shell_state.home;
+        }
+        else
+        {
+            target = arg;
+        }
+    }
+
+    DIR *dir = opendir(target);
+    if (!dir)
+    {
+        puts("No such directory!");
+        return 1;
+    }
+
+    size_t cap = 32;
+    size_t count = 0;
+    char **entries = malloc(sizeof(char *) * cap);
+    if (!entries)
+    {
+        closedir(dir);
+        return 1;
+    }
+
+    struct dirent *de;
+    while ((de = readdir(dir)) != NULL)
+    {
+        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0)
+        {
+            if (!show_all)
+            {
+                continue;
+            }
+            continue;
+        }
+        if (!show_all && is_hidden(de))
+        {
+            continue;
+        }
+        if (count == cap)
+        {
+            cap *= 2;
+            char **tmp = realloc(entries, sizeof(char *) * cap);
+            if (!tmp)
+            {
+                break;
+            }
+            entries = tmp;
+        }
+        entries[count++] = strdup(de->d_name);
     }
     closedir(dir);
-    
-    // Sort entries
-    qsort(entries, count, sizeof(char*), compare_strings);
-    
-    // Print entries
-    if (long_format) {
-        for (int i = 0; i < count; i++) {
-            printf("%s\n", entries[i]);
+
+    qsort(entries, count, sizeof(char *), cmp_strptr);
+    if (linewise)
+    {
+        for (size_t i = 0; i < count; ++i)
+        {
+            puts(entries[i]);
             free(entries[i]);
         }
-    } else {
-        for (int i = 0; i < count; i++) {
-            printf("%s", entries[i]);
-            if (i < count - 1) printf(" ");
-            free(entries[i]);
-        }
-        if (count > 0) printf("\n");
     }
-    
+    else
+    {
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (i > 0)
+            {
+                putchar(' ');
+            }
+            fputs(entries[i], stdout);
+            free(entries[i]);
+        }
+        if (count > 0)
+        {
+            putchar('\n');
+        }
+    }
     free(entries);
     return 0;
 }
 
-static int builtin_log(struct parsed_command *cmd) {
-    if (cmd->argc == 1) {
-        // Print history
-        for (int i = 0; i < history_count; i++) {
-            printf("%s\n", history[i]);
+static int builtin_log(struct command *cmd)
+{
+    history_load();
+    if (cmd->argc == 1)
+    {
+        for (int i = 0; i < history_count; ++i)
+        {
+            puts(history_entries[i]);
         }
         return 0;
     }
-    
-    if (strcmp(cmd->argv[1], "purge") == 0) {
-        // Clear history
-        for (int i = 0; i < history_count; i++) {
-            free(history[i]);
-        }
-        history_count = 0;
+    if (cmd->argc == 2 && !strcmp(cmd->argv[1], "purge"))
+    {
+        history_free_all();
+        history_save();
         return 0;
     }
-    
-    if (strcmp(cmd->argv[1], "execute") == 0) {
-        if (cmd->argc < 3) {
-            printf("log: Invalid Syntax!\n");
+    if (cmd->argc == 3 && !strcmp(cmd->argv[1], "execute"))
+    {
+        char *end = NULL;
+        long idx = strtol(cmd->argv[2], &end, 10);
+        if (!cmd->argv[2][0] || (end && *end != '\0') || idx <= 0 || idx > history_count)
+        {
+            puts("log: Invalid Syntax!");
             return 1;
         }
-        
-        int index = atoi(cmd->argv[2]);
-        if (index <= 0 || index > history_count) {
-            printf("log: Invalid Syntax!\n");
-            return 1;
-        }
-        
-        // Print the command (1-indexed from most recent)
-        int hist_index = history_count - index;
-        printf("%s\n", history[hist_index]);
-        return 0;
+        const char *line = history_entries[history_count - (int)idx];
+        return execute_line(line, 0);
     }
-    
-    printf("log: Invalid Syntax!\n");
+    puts("log: Invalid Syntax!");
     return 1;
 }
 
-int run_builtin(struct parsed_command *cmd) {
-    if (!cmd || cmd->argc <= 0 || !cmd->argv[0]) return 0;
-    
-    // Add to history (except log commands)
-    static char full_command[1024];
-    full_command[0] = '\0';
-    for (int i = 0; i < cmd->argc; i++) {
-        if (i > 0) strcat(full_command, " ");
-        strcat(full_command, cmd->argv[i]);
+static int builtin_ping(struct command *cmd)
+{
+    if (cmd->argc != 3)
+    {
+        puts("Invalid syntax!");
+        return 1;
     }
-    add_to_history(full_command);
-    
-    if (!strcmp(cmd->argv[0], "echo")) {
-        return builtin_echo(cmd);
+    char *end1 = NULL;
+    char *end2 = NULL;
+    long pid_l = strtol(cmd->argv[1], &end1, 10);
+    long sig_l = strtol(cmd->argv[2], &end2, 10);
+    if (!cmd->argv[1][0] || !cmd->argv[2][0] || (end1 && *end1 != '\0') || (end2 && *end2 != '\0'))
+    {
+        puts("Invalid syntax!");
+        return 1;
     }
-    if (!strcmp(cmd->argv[0], "hop")) {
+    if (kill((pid_t)pid_l, 0) != 0)
+    {
+        puts("No such process found");
+        return 1;
+    }
+    int actual = (int)(sig_l % 32);
+    if (kill((pid_t)pid_l, actual) != 0)
+    {
+        puts("No such process found");
+        return 1;
+    }
+    printf("Sent signal %ld to process with pid %ld\n", sig_l, pid_l);
+    return 0;
+}
+
+int run_builtin(struct command *cmd)
+{
+    if (!cmd || cmd->argc == 0 || !cmd->argv || !cmd->argv[0])
+    {
+        return 0;
+    }
+    if (!strcmp(cmd->argv[0], "hop"))
+    {
         return builtin_hop(cmd);
     }
-    if (!strcmp(cmd->argv[0], "reveal")) {
+    if (!strcmp(cmd->argv[0], "reveal"))
+    {
         return builtin_reveal(cmd);
     }
-    if (!strcmp(cmd->argv[0], "log")) {
+    if (!strcmp(cmd->argv[0], "log"))
+    {
         return builtin_log(cmd);
     }
-    if (!strcmp(cmd->argv[0], "activities")) {
+    if (!strcmp(cmd->argv[0], "activities"))
+    {
         print_jobs();
         return 0;
     }
-    if (!strcmp(cmd->argv[0], "bg")) {
-        if (cmd->argc < 2) {
-            printf("bg: job id required\n");
-            return 1;
+    if (!strcmp(cmd->argv[0], "ping"))
+    {
+        return builtin_ping(cmd);
+    }
+    if (!strcmp(cmd->argv[0], "bg"))
+    {
+        if (cmd->argc == 1)
+        {
+            struct job *job = jobs_latest();
+            if (!job)
+            {
+                puts("No such job");
+                return 1;
+            }
+            return resume_job(job->job_num, 0);
         }
         return resume_job(atoi(cmd->argv[1]), 0);
     }
-    if (!strcmp(cmd->argv[0], "fg")) {
-        if (cmd->argc < 2) {
-            printf("fg: job id required\n");
-            return 1;
+    if (!strcmp(cmd->argv[0], "fg"))
+    {
+        if (cmd->argc == 1)
+        {
+            struct job *job = jobs_latest();
+            if (!job)
+            {
+                puts("No such job");
+                return 1;
+            }
+            return resume_job(job->job_num, 1);
         }
         return resume_job(atoi(cmd->argv[1]), 1);
     }
